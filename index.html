@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="우리동네 정치, 국민이 직접 확인하다.">
+  <title>국민의 정치지도</title>
+  <style>
+    :root { --navy:#142b49; --blue:#245a91; --ink:#172536; --muted:#637184; --line:#dce3eb; --bg:#f5f7fa; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif; color:var(--ink); background:var(--bg); line-height:1.55; }
+    header { background:var(--navy); color:white; padding:24px 18px 28px; }
+    .wrap { max-width:1050px; margin:auto; }
+    .brand { font-size:clamp(23px,4vw,34px); font-weight:800; letter-spacing:-.04em; }
+    .slogan { margin-top:5px; color:#d9e6f5; }
+    main { padding:24px 16px 60px; }
+    .notice { background:#fff8e7; border:1px solid #eed9a5; border-radius:12px; padding:13px 15px; color:#654b16; margin-bottom:20px; font-size:14px; }
+    .panel { background:white; border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:16px; box-shadow:0 2px 8px #1a355008; }
+    h1 { font-size:22px; margin:0 0 14px; }
+    h2 { font-size:18px; margin:0 0 12px; }
+    p { margin:8px 0; }
+    .searchrow { display:flex; gap:8px; flex-wrap:wrap; }
+    input, select, button { font:inherit; border-radius:10px; padding:12px 13px; border:1px solid #cbd5e1; background:white; min-height:46px; }
+    input { flex:1; min-width:210px; }
+    select { min-width:190px; }
+    button { background:var(--blue); color:white; border:0; font-weight:700; cursor:pointer; }
+    button.secondary { background:#edf3f9; color:var(--navy); border:1px solid #d5e0eb; }
+    .roles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+    .role { text-align:left; background:#f8fafc; color:var(--ink); border:1px solid var(--line); }
+    .role[aria-pressed="true"] { border:2px solid var(--blue); background:#edf5ff; }
+    .map-placeholder { min-height:190px; display:grid; place-items:center; text-align:center; color:var(--muted); background:linear-gradient(135deg,#edf2f7,#f8fafc); border:1px dashed #b8c5d4; border-radius:12px; padding:20px; }
+    .results { display:grid; gap:10px; }
+    .person { border:1px solid var(--line); border-radius:12px; padding:14px; }
+    .person strong { display:block; font-size:17px; }
+    .muted { color:var(--muted); font-size:14px; }
+    .tag { display:inline-block; border-radius:999px; padding:3px 9px; background:#edf3f9; color:#31577d; font-size:12px; margin-top:6px; }
+    footer { text-align:center; padding:24px 16px; color:var(--muted); font-size:13px; }
+    a { color:var(--blue); }
+    @media(max-width:560px) { .panel { padding:16px; } select,button { width:100%; } }
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">국민의 정치지도</div>
+    <div class="slogan">우리동네 정치, 국민이 직접 확인하다.</div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="notice"><strong>초기 시제품 안내</strong><br>현재 화면은 서비스 구조를 확인하기 위한 시제품입니다. 실제 정치인 활동 자료는 아직 연결되지 않았으며, 검증된 공식 자료만 향후 공개합니다.</div>
+
+  <section class="panel">
+    <h1>우리 지역 정치인 찾기</h1>
+    <div class="searchrow">
+      <select id="province" aria-label="시·도 선택">
+        <option value="">시·도 선택</option>
+        <option>서울특별시</option><option>부산광역시</option><option>대구광역시</option>
+        <option>인천광역시</option><option>광주광역시</option><option>대전광역시</option>
+        <option>울산광역시</option><option>세종특별자치시</option><option>경기도</option>
+        <option>강원특별자치도</option><option>충청북도</option><option>충청남도</option>
+        <option>전북특별자치도</option><option>전라남도</option><option>경상북도</option>
+        <option>경상남도</option><option>제주특별자치도</option>
+      </select>
+      <input id="search" type="search" placeholder="정치인 이름 또는 지역 검색" aria-label="검색어">
+      <button id="searchBtn">검색</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>직책별로 찾아보기</h2>
+    <div class="roles" id="roles">
+      <button class="role" data-role="국회의원" aria-pressed="false">국회의원</button>
+      <button class="role" data-role="시·도지사" aria-pressed="false">시·도지사</button>
+      <button class="role" data-role="시장·군수·구청장" aria-pressed="false">시장·군수·구청장</button>
+      <button class="role" data-role="시·도의원" aria-pressed="false">시·도의원</button>
+      <button class="role" data-role="시·군·구의원" aria-pressed="false">시·군·구의원</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>전국 지역 지도</h2>
+    <div class="map-placeholder">
+      <div><strong>전국 지도 영역</strong><br>다음 개발 단계에서 지역 선택이 가능한 지도를 연결합니다.<br><span class="muted">현재는 지역 선택 목록으로 먼저 이용할 수 있습니다.</span></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>검색 결과</h2>
+    <div id="results" class="results">
+      <div class="person">
+        <strong>아직 공개된 정치인 자료가 없습니다.</strong>
+        <span class="muted">공식 출처 확인과 검증 절차를 마련한 뒤 자료를 공개합니다. 자료가 없다는 사실은 활동이 없었다는 뜻이 아닙니다.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>자료 공개 기준</h2>
+    <p>정당이나 정치인에 대한 종합점수·순위를 만들지 않습니다. 공식 출처, 원문 링크, 자료 기준일과 검증 상태를 함께 공개합니다.</p>
+    <p><a href="https://www.assembly.go.kr/" target="_blank" rel="noopener">대한민국 국회</a> ·
+       <a href="https://www.nec.go.kr/" target="_blank" rel="noopener">중앙선거관리위원회</a> ·
+       <a href="https://www.law.go.kr/" target="_blank" rel="noopener">국가법령정보센터</a></p>
+  </section>
+</main>
+<footer>국민의 정치지도 · 초기 시제품 · 실제 자료 및 서비스 기능은 단계적으로 검증·구축합니다.</footer>
+<script>
+  let selectedRole = "";
+  document.querySelectorAll(".role").forEach(btn => {
+    btn.addEventListener("click", () => {
+      selectedRole = selectedRole === btn.dataset.role ? "" : btn.dataset.role;
+      document.querySelectorAll(".role").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.role === selectedRole)));
+      showNotice();
+    });
+  });
+  function showNotice() {
+    const region = document.getElementById("province").value;
+    const term = document.getElementById("search").value.trim();
+    const parts = [];
+    if (region) parts.push(region);
+    if (selectedRole) parts.push(selectedRole);
+    if (term) parts.push('"' + term + '"');
+    const box = document.getElementById("results");
+    box.innerHTML = "";
+    const card = document.createElement("div");
+    card.className = "person";
+    const title = document.createElement("strong");
+    title.textContent = parts.length ? parts.join(" · ") + " 검색" : "검색 조건을 선택했습니다.";
+    const desc = document.createElement("span");
+    desc.className = "muted";
+    desc.textContent = "현재 시제품에는 실제 정치인 데이터가 연결되어 있지 않습니다. 검색 기능과 공식 데이터 연결은 다음 개발 단계에서 구현합니다.";
+    card.append(title, desc);
+    box.append(card);
+  }
+  document.getElementById("searchBtn").addEventListener("click", showNotice);
+  document.getElementById("province").addEventListener("change", showNotice);
+  document.getElementById("search").addEventListener("keydown", e => { if (e.key === "Enter") showNotice(); });
+</script>
+</body>
+</html>

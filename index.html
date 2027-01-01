@@ -74,7 +74,22 @@ try{
 const response=await fetch("./data/politicians.json");
 if(!response.ok) throw new Error("자료 파일을 불러오지 못했습니다.");
 const data=await response.json();
-people=Array.isArray(data.members)?data.members:[];
+const currentMembers = Array.isArray(data.members)
+    ? data.members : [];
+
+const historicalTerms = Array.isArray(data.historical_terms)
+    ? data.historical_terms : [];
+
+people = [
+    ...currentMembers.map(p => ({
+        ...p,
+        record_type: "current"
+    })),
+    ...historicalTerms.map(p => ({
+        ...p,
+        record_type: "historical"
+    }))
+];
 status.textContent="자료 파일을 확인했습니다. 공개 승인된 자료만 검색할 수 있습니다.";
 searchPeople();
 }catch(error){
@@ -93,7 +108,18 @@ p.publish_status==="published"
 );
 
 const found=verified.filter(p=>{
-const text=[p.name,p.party,p.region,p.district,p.position].join(" ").toLowerCase();
+const text = [
+    p.name,
+    p.party,
+    p.region,
+    p.district,
+    p.position,
+    p.term,
+    p.electoral_district,
+    p.history_description,
+    p.activity_period_original,
+    ...(Array.isArray(p.term_history) ? p.term_history : [])
+].filter(Boolean).join(" ").toLowerCase();
 return (!keyword||text.includes(keyword))&&(!region||p.region===region);
 });
 
@@ -110,20 +136,37 @@ const title=document.createElement("h3");
 title.textContent=p.name||"이름 미확인";
 const details=document.createElement("p");
 details.className="small";
-details.textContent=[
-p.position,p.party,p.region,p.district
+const recordLabel = p.record_type === "historical"
+    ? "과거 의원 이력"
+    : "현역 의원";
+
+const activityPeriod = p.activity_period_original
+    || (
+        p.term_start
+        ? `${p.term_start} ~ ${p.term_end || "현재"}`
+        : ""
+    );
+
+details.textContent = [
+    recordLabel,
+    p.position,
+    p.party,
+    p.region,
+    p.district,
+    p.term,
+    activityPeriod
 ].filter(Boolean).join(" · ");
 const source=document.createElement("p");
 source.className="small";
 source.textContent="공식 출처: "+(p.source_organization||"출처 정보 확인 필요");
 item.append(title,details,source);
-if(p.source_url){
-const link=document.createElement("a");
-link.href=p.source_url;
-link.target="_blank";
-link.rel="noopener noreferrer";
-link.textContent="공식 원문 확인";
-item.appendChild(link);
+if (p.official_profile_url) {
+    const link = document.createElement("a");
+    link.href = p.official_profile_url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "공식 의원 프로필 확인";
+    item.appendChild(link);
 }
 results.appendChild(item);
 });

@@ -1,5 +1,6 @@
 {
   "schema_version": "1.0",
-  "description": "공식 출처로 확인하고 공개 승인을 마친 국회의원 자료만 members 배열에 기록합니다.",
-  "members": []
+  "description": "공식 출처 확인과 공개 승인을 마친 현역 의원 및 과거 임기 자료",
+  "members": [],
+  "historical_terms": []
 }

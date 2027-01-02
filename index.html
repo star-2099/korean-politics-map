@@ -31,8 +31,8 @@ a{color:#175a9c}
 </header>
 <main>
 <section class="panel">
-<h2>전국 정치인 검색</h2>
-<p>이름, 정당, 지역 또는 선거구를 입력해 보세요.</p>
+<h2>현역 국회의원 검색</h2>
+<p>현역 국회의원 299명 중 이름, 정당, 지역 또는 선거구를 검색하세요.</p>
 <input id="keyword" type="search" placeholder="예: 이름, 정당, 서울, 지역구">
 <select id="region">
 <option value="">전국 모든 지역</option>
@@ -62,7 +62,6 @@ a{color:#175a9c}
 정당이나 지역과 관계없이 동일한 기준으로 자료를 표시합니다.<br>
 현역 의원 299건은 대한민국 국회 의원정보 Open API에서 제공된 기본정보를 바탕으로 합니다. 수집일은 2026년 12월 30일이며, 2027년 1월 1일에 의원코드 299건과 비교 대상 9개 필드의 변경 여부를 대조했습니다.<br>
 현역 의원의 개별 임기 시작일·종료일과 개인별 공식 프로필 URL은 원본 자료에서 확인되지 않아 표시하지 않습니다.<br>
-과거 의원 22건은 국회 의원이력 API에서 확인한 활동기간 자료입니다.<br>
 자료가 없다는 사실을 정치인의 활동이 없었다는 의미로 해석하지 않습니다.
 </div>
 </section>
@@ -98,26 +97,32 @@ function normalizeRegion(value){
   return REGION_ALIASES[key] || key;
 }
 
+
 async function loadPeople(){
   const status=document.getElementById("status");
   try{
     const response=await fetch("./data/politicians.json", {cache:"no-store"});
     if(!response.ok) throw new Error("자료 파일을 불러오지 못했습니다.");
+
     const data=await response.json();
     const currentMembers=Array.isArray(data.members)?data.members:[];
-    const historicalTerms=Array.isArray(data.historical_terms)?data.historical_terms:[];
-    people=[
-      ...currentMembers.map(p=>({...p,record_type:"current"})),
-      ...historicalTerms.map(p=>({...p,record_type:"historical"}))
-    ];
-    const currentCount=currentMembers.filter(p=>p.publish_status==="published").length;
-    const historyCount=historicalTerms.filter(p=>p.publish_status==="published").length;
-    status.textContent=`자료 ${currentCount+historyCount}건을 불러왔습니다. 현역 기본정보 ${currentCount}건, 과거 의원 이력 ${historyCount}건입니다. 현역 자료의 미확인 항목은 각 결과에 안내합니다.`;
+
+    // 검색 대상은 현역 의원만 사용합니다.
+    // historical_terms 데이터는 원본 JSON에 그대로 보존됩니다.
+    people=currentMembers.map(p=>({...p,record_type:"current"}));
+
+    const currentCount=currentMembers.filter(
+      p=>p.publish_status==="published"
+    ).length;
+
+    status.textContent=`공개된 현역 국회의원 자료 ${currentCount}건을 불러왔습니다.`;
+
     searchPeople();
   }catch(error){
     status.textContent="자료를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.";
   }
 }
+
 
 function searchPeople(){
   const keyword=document.getElementById("keyword").value.trim().toLowerCase();
@@ -161,7 +166,7 @@ function searchPeople(){
     title.textContent=p.name||"이름 미확인";
     const details=document.createElement("p");
     details.className="small";
-    const recordLabel=p.record_type==="historical"?"과거 의원 이력":"현역 의원";
+    const recordLabel="현역 국회의원";
     const activityPeriod=p.activity_period_original ||
       (p.term_start?`${p.term_start} ~ ${p.term_end||"현재"}`:"");
     details.textContent=[recordLabel,p.position,p.party,p.region,p.district,p.term,activityPeriod].filter(Boolean).join(" · ");

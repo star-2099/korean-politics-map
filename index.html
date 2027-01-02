@@ -130,7 +130,8 @@ function searchPeople(){
   const results=document.getElementById("results");
   const allowedVerificationStatuses=new Set(["officially_verified","official_api_source"]);
   const published=people.filter(p=>
-    allowedVerificationStatuses.has(p.verification_status) && p.publish_status==="published"
+    p.record_type==="current" &&
+    p.publish_status==="published"
   );
   const selectedRegion=normalizeRegion(region);
   const found=published.filter(p=>{

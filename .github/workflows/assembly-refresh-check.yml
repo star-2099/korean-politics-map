@@ -3,7 +3,7 @@ name: National Assembly data refresh check
 on:
   workflow_dispatch:
   schedule:
-    # GitHub cron uses UTC. 01:17 UTC = 10:17 KST, every Monday.
+    # GitHub cron uses UTC: 01:17 UTC = 10:17 KST, every Monday.
     - cron: "17 1 * * 1"
 
 permissions:

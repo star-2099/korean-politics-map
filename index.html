@@ -110,6 +110,10 @@ async function loadPeople(){
     // 검색 대상은 현역 의원만 사용합니다.
     // historical_terms 데이터는 원본 JSON에 그대로 보존됩니다.
     people=currentMembers.map(p=>({...p,record_type:"current"}));
+    console.log(
+      "강유정 데이터 확인:",
+      currentMembers.filter(p=>(p.name||"").includes("강유정"))
+    );
 
     const currentCount=currentMembers.filter(
       p=>p.publish_status==="published"

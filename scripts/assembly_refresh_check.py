@@ -33,6 +33,7 @@ TIMEOUT_SECONDS = 45
 SERVICE_IDS = {
     "members": "nwvrqwxyaytdsfvhu",
     "historical_terms": "nfzegpkvaclgtscxt",
+    "homepage_lookup": "ALLNAMEMBER",
 }
 
 # Keep only fields needed for public political-information comparison.
@@ -48,6 +49,9 @@ SAFE_FIELDS = {
         "MONA_CD", "HG_NM", "HJ_NM", "FRTO_DATE", "ORIG_NM",
         "POLY_NM", "UNITS", "PROFILE_SJ", "PROFILE_UNIT_CD",
         "PROFILE_UNIT_NM",
+    },
+    "homepage_lookup": {
+        "NAAS_CD", "NAAS_NM", "PLPT_NM", "ELECD_NM", "NAAS_HP_URL",
     },
 }
 
@@ -405,6 +409,14 @@ def main() -> int:
         result_sets["members"] = member_rows
         api_totals["members"] = member_total
         print(f"members: {len(member_rows)}건 수신")
+        homepage_service_id = SERVICE_IDS["homepage_lookup"]
+        print(f"homepage_lookup: 의원 홈페이지 API 조회 시작 (서비스 ID {homepage_service_id})")
+        homepage_rows, homepage_total = fetch_all(
+            homepage_service_id, api_key, "homepage_lookup"
+        )
+        result_sets["homepage_lookup"] = homepage_rows
+        api_totals["homepage_lookup"] = homepage_total
+        print(f"homepage_lookup: {len(homepage_rows)}건 수신")
 
         history_service_id = SERVICE_IDS["historical_terms"]
         print(
@@ -459,6 +471,10 @@ def main() -> int:
         # Sanitized snapshots contain only the explicit allow-list above.
         (OUTPUT_DIR / "current_members_api_safe_snapshot.json").write_text(
             json.dumps(result_sets["members"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        (OUTPUT_DIR / "member_homepage_api_snapshot.json").write_text(
+            json.dumps(result_sets["homepage_lookup"], ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8"
         )
         (OUTPUT_DIR / "historical_terms_api_safe_snapshot.json").write_text(
             json.dumps(result_sets["historical_terms"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

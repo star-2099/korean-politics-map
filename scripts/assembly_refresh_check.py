@@ -165,9 +165,12 @@ def request_page(
             last_code = exc.code
             if attempt == 2:
                 raise RuntimeError(f"국회 API HTTP 오류: {last_code}") from None
-        except urllib.error.URLError:
+                except urllib.error.URLError as exc:
             if attempt == 2:
-                raise RuntimeError("국회 API 연결에 실패했습니다. 네트워크 또는 API 상태를 확인하세요.") from None
+                reason = getattr(exc, "reason", exc)
+                raise RuntimeError(
+                    f"국회 API 연결 실패: {type(reason).__name__}: {reason}"
+                ) from None
         if attempt < 2:
             time.sleep(2 ** attempt)
 

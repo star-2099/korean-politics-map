@@ -136,14 +136,17 @@ def request_page(
         "pIndex": str(page),
         "pSize": str(PAGE_SIZE),
     }
+
     if extra_params:
         reserved = {"KEY", "Type", "pIndex", "pSize"}
         collisions = reserved.intersection(extra_params)
         if collisions:
             raise RuntimeError("API 추가 요청인자에 예약된 공통 매개변수가 포함되어 있습니다.")
         params.update({str(k): str(v) for k, v in extra_params.items()})
+
     query = urllib.parse.urlencode(params)
     url = BASE_URL.format(service_id) + "?" + query
+
     request = urllib.request.Request(
         url,
         headers={
@@ -154,23 +157,28 @@ def request_page(
     )
 
     last_code: int | None = None
+
     for attempt in range(3):
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
                 if response.status != 200:
                     raise RuntimeError(f"국회 API HTTP 상태 코드: {response.status}")
                 body = response.read()
+
             return parse_xml_page(body, service_id)
+
         except urllib.error.HTTPError as exc:
             last_code = exc.code
             if attempt == 2:
                 raise RuntimeError(f"국회 API HTTP 오류: {last_code}") from None
-                except urllib.error.URLError as exc:
+
+        except urllib.error.URLError as exc:
             if attempt == 2:
                 reason = getattr(exc, "reason", exc)
                 raise RuntimeError(
                     f"국회 API 연결 실패: {type(reason).__name__}: {reason}"
                 ) from None
+
         if attempt < 2:
             time.sleep(2 ** attempt)
 

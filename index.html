@@ -171,6 +171,23 @@ found.forEach(p=>{
   const title=document.createElement("h3");
   title.textContent=p.name||"이름 미확인";
 
+  const photo=document.createElement("img");
+
+photo.src=p.politician_id
+  ? `https://www.assembly.go.kr/static/portal/img/openassm/${encodeURIComponent(p.politician_id)}.jpg`
+  : "";
+
+photo.alt=(p.name||"국회의원")+" 사진";
+photo.style.width="100px";
+photo.style.height="125px";
+photo.style.objectFit="cover";
+photo.style.borderRadius="8px";
+photo.style.marginBottom="10px";
+
+photo.onerror=()=>{
+  photo.style.display="none";
+};
+
   const details=document.createElement("p");
   details.className="small";
   details.textContent=[
@@ -241,7 +258,7 @@ found.forEach(p=>{
     toggle.setAttribute("aria-expanded",String(!isOpen));
   });
 
-  item.append(title,details,source,toggle,extra);
+  item.append(photo,title,details,source,toggle,extra);
   results.appendChild(item);
 });
 }

@@ -132,7 +132,6 @@ function searchPeople(){
   const keyword=document.getElementById("keyword").value.trim().toLowerCase();
   const region=document.getElementById("region").value;
   const results=document.getElementById("results");
-  const allowedVerificationStatuses=new Set(["officially_verified","official_api_source"]);
   const published=people.filter(p=>
     p.record_type==="current" &&
     p.publish_status==="published"

@@ -45,7 +45,8 @@ SAFE_FIELDS = {
     },
     "historical_terms": {
         "MONA_CD", "HG_NM", "HJ_NM", "FRTO_DATE", "ORIG_NM",
-        "POLY_NM", "UNITS",
+        "POLY_NM", "UNITS", "PROFILE_SJ", "PROFILE_UNIT_CD",
+        "PROFILE_UNIT_NM",
     },
 }
 
@@ -63,9 +64,11 @@ CURRENT_COMPARE = {
 
 HISTORY_COMPARE = {
     "HG_NM": "name",
-    "POLY_NM": "party",
+    "HJ_NM": "hanja_name",
     "FRTO_DATE": "activity_period_original",
-    "UNITS": "term",
+    "PROFILE_SJ": "history_description",
+    "PROFILE_UNIT_CD": "profile_unit_code",
+    "PROFILE_UNIT_NM": "term",
 }
 
 
@@ -116,13 +119,25 @@ def parse_xml_page(xml_bytes: bytes, service_id: str) -> tuple[list[dict[str, st
     return rows, total
 
 
-def request_page(service_id: str, api_key: str, page: int) -> tuple[list[dict[str, str]], int | None]:
-    query = urllib.parse.urlencode({
+def request_page(
+    service_id: str,
+    api_key: str,
+    page: int,
+    extra_params: dict[str, str] | None = None,
+) -> tuple[list[dict[str, str]], int | None]:
+    params = {
         "KEY": api_key,
         "Type": "xml",
         "pIndex": str(page),
         "pSize": str(PAGE_SIZE),
-    })
+    }
+    if extra_params:
+        reserved = {"KEY", "Type", "pIndex", "pSize"}
+        collisions = reserved.intersection(extra_params)
+        if collisions:
+            raise RuntimeError("API 추가 요청인자에 예약된 공통 매개변수가 포함되어 있습니다.")
+        params.update({str(k): str(v) for k, v in extra_params.items()})
+    query = urllib.parse.urlencode(params)
     url = BASE_URL.format(service_id) + "?" + query
     request = urllib.request.Request(
         url,
@@ -191,6 +206,88 @@ def fetch_all(service_id: str, api_key: str, kind: str) -> tuple[list[dict[str, 
         )
 
     return safe_rows, reported_total
+
+
+def fetch_historical_terms_for_baseline(
+    service_id: str,
+    api_key: str,
+    baseline_records: list[dict[str, Any]],
+) -> tuple[list[dict[str, str]], int]:
+    """Re-query the history endpoint one profile at a time.
+
+    The historical-profile endpoint requires HG_NM, PROFILE_SJ, MONA_CD,
+    and PROFILE_UNIT_CD in addition to the common KEY/Type/paging arguments.
+    Those exact query values are retained in each published record's
+    source_fields, so no values are guessed or synthesized here.
+    """
+    if not baseline_records:
+        raise RuntimeError(
+            "historical_terms: 기준 파일에 조회할 기존 이력 레코드가 없습니다. "
+            "목록형 API와 상세형 API를 구분해 설정해야 합니다."
+        )
+
+    required_fields = ("HG_NM", "PROFILE_SJ", "MONA_CD", "PROFILE_UNIT_CD")
+    safe_rows: list[dict[str, str]] = []
+    seen_profiles: set[tuple[str, str, str]] = set()
+
+    for index, baseline_record in enumerate(baseline_records, start=1):
+        source_fields = baseline_record.get("source_fields")
+        if not isinstance(source_fields, dict):
+            source_fields = {}
+
+        # Prefer exact source request values; use normalized display fields only
+        # where the published record retained an equivalent exact value.
+        params = {
+            "HG_NM": tidy(source_fields.get("HG_NM") or baseline_record.get("name")),
+            "PROFILE_SJ": tidy(source_fields.get("PROFILE_SJ") or baseline_record.get("history_description")),
+            "MONA_CD": tidy(source_fields.get("MONA_CD") or baseline_record.get("politician_id")),
+            "PROFILE_UNIT_CD": tidy(source_fields.get("PROFILE_UNIT_CD") or baseline_record.get("profile_unit_code")),
+        }
+        missing = [field for field, value in params.items() if not value]
+        if missing:
+            record_name = tidy(baseline_record.get("name")) or f"이력 {index}"
+            raise RuntimeError(
+                f"historical_terms: {record_name} 조회에 필요한 요청값이 없습니다: "
+                + ", ".join(missing)
+            )
+
+        profile_key = (params["MONA_CD"], params["PROFILE_UNIT_CD"], params["PROFILE_SJ"])
+        if profile_key in seen_profiles:
+            raise RuntimeError(
+                "historical_terms: 기준 파일에 동일한 의원·대수·프로필 조합이 중복되어 있습니다."
+            )
+        seen_profiles.add(profile_key)
+
+        rows, _reported_total = request_page(
+            service_id,
+            api_key,
+            page=1,
+            extra_params={key: str(value) for key, value in params.items() if value is not None},
+        )
+
+        exact_matches = [
+            row for row in rows
+            if str(row.get("MONA_CD", "")).strip() == params["MONA_CD"]
+            and str(row.get("PROFILE_UNIT_CD", "")).strip() == params["PROFILE_UNIT_CD"]
+            and str(row.get("PROFILE_SJ", "")).strip() == params["PROFILE_SJ"]
+        ]
+        if len(exact_matches) != 1:
+            record_name = tidy(baseline_record.get("name")) or f"이력 {index}"
+            raise RuntimeError(
+                f"historical_terms: {record_name}의 정확히 일치하는 API 이력을 1건 확인하지 못했습니다 "
+                f"(일치 {len(exact_matches)}건, 응답 행 {len(rows)}건)."
+            )
+
+        row = exact_matches[0]
+        allowed = SAFE_FIELDS["historical_terms"]
+        safe = {key: value for key, value in row.items() if key in allowed}
+        if not safe:
+            raise RuntimeError("historical_terms: 안전 필터 후 남은 필드가 없습니다.")
+        safe_rows.append(safe)
+        if index < len(baseline_records):
+            time.sleep(0.2)
+
+    return safe_rows, len(safe_rows)
 
 
 def get_code(row: dict[str, Any]) -> str:
@@ -293,20 +390,34 @@ def main() -> int:
         if not isinstance(baseline_data, dict):
             raise RuntimeError("기준 JSON 형식이 객체가 아닙니다.")
 
-        result_sets: dict[str, list[dict[str, str]]] = {}
-        api_totals: dict[str, int | None] = {}
-        for kind, service_id in SERVICE_IDS.items():
-            print(f"{kind}: 국회 API 조회 시작 (서비스 ID {service_id})")
-            rows, total = fetch_all(service_id, api_key, kind)
-            result_sets[kind] = rows
-            api_totals[kind] = total
-            print(f"{kind}: {len(rows)}건 수신")
-
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
         current_baseline = baseline_data.get("members", [])
         history_baseline = baseline_data.get("historical_terms", [])
         if not isinstance(current_baseline, list) or not isinstance(history_baseline, list):
             raise RuntimeError("기준 파일의 members 또는 historical_terms가 배열이 아닙니다.")
+
+        result_sets: dict[str, list[dict[str, str]]] = {}
+        api_totals: dict[str, int | None] = {}
+
+        members_service_id = SERVICE_IDS["members"]
+        print(f"members: 국회 API 조회 시작 (서비스 ID {members_service_id})")
+        member_rows, member_total = fetch_all(members_service_id, api_key, "members")
+        result_sets["members"] = member_rows
+        api_totals["members"] = member_total
+        print(f"members: {len(member_rows)}건 수신")
+
+        history_service_id = SERVICE_IDS["historical_terms"]
+        print(
+            f"historical_terms: 의원별 이력 API 조회 시작 "
+            f"(서비스 ID {history_service_id}, 기준 이력 {len(history_baseline)}건)"
+        )
+        history_rows, history_total = fetch_historical_terms_for_baseline(
+            history_service_id, api_key, history_baseline
+        )
+        result_sets["historical_terms"] = history_rows
+        api_totals["historical_terms"] = history_total
+        print(f"historical_terms: {len(history_rows)}건 수신 및 개별 필터 확인")
+
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
         comparisons = {
             "members": compare_kind("members", result_sets["members"], current_baseline),
@@ -318,6 +429,8 @@ def main() -> int:
             "checked_at_kst": checked_at,
             "sources": SERVICE_IDS,
             "api_reported_totals": api_totals,
+            "historical_query_mode": "per_existing_profile_with_required_parameters",
+            "historical_baseline_profiles_checked": len(history_baseline),
             "comparisons": comparisons,
             "safety": {
                 "public_data_file_modified": False,
@@ -347,6 +460,8 @@ def main() -> int:
             f"- 과거 이력 API 수신: {len(result_sets['historical_terms'])}건 (전체 건수: {api_totals['historical_terms']})",
             "",
             "> 이 작업은 API 조회와 변경 보고서 생성만 수행했습니다. 공개 JSON을 수정하거나 커밋·배포하지 않았습니다.",
+            "> 과거 이력 API는 필수 요청값 4개(HG_NM, PROFILE_SJ, MONA_CD, PROFILE_UNIT_CD)를 기준 파일의 원본 필드에서 가져와 기존 공개 프로필별로 조회했습니다.",
+            "> 이력 조회는 현재 기준 파일에 이미 있는 프로필을 재확인합니다. 새로 퇴임한 의원의 이력 생성·공개는 자동으로 하지 않으며, 현역 API에서 빠진 의원 코드로 별도 검토합니다.",
             "",
         ]
         for kind, title in [("members", "현역 의원"), ("historical_terms", "과거 의원 이력")]:

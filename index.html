@@ -61,7 +61,8 @@ a{color:#175a9c}
 <div class="notice">
 정당이나 지역과 관계없이 동일한 기준으로 자료를 표시합니다.<br>
 현역 의원 299건은 대한민국 국회 의원정보 Open API에서 제공된 기본정보를 바탕으로 합니다. 수집일은 2026년 12월 30일이며, 2027년 1월 1일에 의원코드 299건과 비교 대상 9개 필드의 변경 여부를 대조했습니다.<br>
-현역 의원의 개별 임기 시작일·종료일과 개인별 공식 프로필 URL은 원본 자료에서 확인되지 않아 표시하지 않습니다.<br>
+현역 의원의 개별 임기 시작일·종료일은 원본 자료에서 확인되지 않아 표시하지 않습니다.<br>
+홈페이지 주소는 국회 통합 의원정보 API의 NAAS_HP_URL 항목을 기준으로 표시합니다. 개인 홈페이지, 블로그, 유튜브 등이 포함될 수 있으며 주소가 제공되지 않은 의원은 링크를 표시하지 않습니다.<br>
 자료가 없다는 사실을 정치인의 활동이 없었다는 의미로 해석하지 않습니다.
 </div>
 </section>
@@ -110,10 +111,6 @@ async function loadPeople(){
     // 검색 대상은 현역 의원만 사용합니다.
     // historical_terms 데이터는 원본 JSON에 그대로 보존됩니다.
     people=currentMembers.map(p=>({...p,record_type:"current"}));
-    console.log(
-      "강유정 데이터 확인:",
-      currentMembers.filter(p=>(p.name||"").includes("강유정"))
-    );
 
     const currentCount=currentMembers.filter(
       p=>p.publish_status==="published"
@@ -243,12 +240,12 @@ photo.onerror=()=>{
   }
 
   if(p.official_profile_url){
-    const link=document.createElement("a");
-    link.href=p.official_profile_url;
-    link.target="_blank";
-    link.rel="noopener noreferrer";
-    link.textContent="국회 공식 의원 프로필 확인";
-    extra.appendChild(link);
+  const link=document.createElement("a");
+  link.href=p.official_profile_url;
+  link.target="_blank";
+  link.rel="noopener noreferrer";
+  link.textContent="홈페이지 열기";
+  extra.appendChild(link);
   }
 
   toggle.addEventListener("click",()=>{

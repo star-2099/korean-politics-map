@@ -40,8 +40,9 @@ SERVICE_IDS = {
 # secretary names, or other personal/contact fields to these allow-lists.
 SAFE_FIELDS = {
     "members": {
-        "MONA_CD", "HG_NM", "POLY_NM", "ORIG_NM", "ELECT_GBN_NM",
-        "UNITS", "REELE_GBN_NM", "CMIT_NM", "CMITS", "JOB_RES_NM",
+    "MONA_CD", "HG_NM", "POLY_NM", "ORIG_NM", "ELECT_GBN_NM",
+    "UNITS", "REELE_GBN_NM", "CMIT_NM", "CMITS", "JOB_RES_NM",
+    "NAAS_HP_URL",
     },
     "historical_terms": {
         "MONA_CD", "HG_NM", "HJ_NM", "FRTO_DATE", "ORIG_NM",

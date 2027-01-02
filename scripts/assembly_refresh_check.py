@@ -429,7 +429,50 @@ def main() -> int:
         result_sets["historical_terms"] = history_rows
         api_totals["historical_terms"] = history_total
         print(f"historical_terms: {len(history_rows)}건 수신 및 개별 필터 확인")
+                # Build a review-only candidate; never modify the published baseline.
+        homepage_by_code = {}
 
+        for row in result_sets["homepage_lookup"]:
+            code = (row.get("NAAS_CD") or "").strip()
+            if not code:
+                continue
+            if code in homepage_by_code:
+                raise RuntimeError(f"홈페이지 API 중복 의원 코드: {code}")
+
+            url = (row.get("NAAS_HP_URL") or "").strip()
+            if url:
+                parsed = urllib.parse.urlparse(url)
+                if parsed.scheme in ("http", "https") and parsed.netloc:
+                    homepage_by_code[code] = url
+
+        candidate_data = json.loads(json.dumps(baseline_data))
+        matched_count = 0
+        url_count = 0
+
+        for member in candidate_data["members"]:
+            code = str(member.get("politician_id") or member.get("MONA_CD") or "").strip()
+            if code not in homepage_by_code and code not in {
+                (row.get("NAAS_CD") or "").strip()
+                for row in result_sets["homepage_lookup"]
+            }:
+                raise RuntimeError(f"홈페이지 API에서 의원 코드를 찾지 못했습니다: {code}")
+
+            matched_count += 1
+            member["homepage_url"] = homepage_by_code.get(code, "")
+            if member["homepage_url"]:
+                url_count += 1
+
+        if matched_count != len(current_baseline):
+            raise RuntimeError("현역 의원 홈페이지 연결 건수가 기준 데이터와 일치하지 않습니다.")
+
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        (OUTPUT_DIR / "politicians_homepage_candidate.json").write_text(
+            json.dumps(candidate_data, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+        print(f"홈페이지 후보 파일 생성: {matched_count}명 확인, 주소 {url_count}개")
+        
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
         comparisons = {

@@ -164,37 +164,87 @@ function searchPeople(){
     results.innerHTML='<div class="notice">조건에 맞는 공개 자료가 없습니다.<br>자료 없음은 정치인의 활동이 없었다는 뜻이 아닙니다.</div>';
     return;
   }
-  found.forEach(p=>{
-    const item=document.createElement("div");
-    item.className="result";
-    const title=document.createElement("h3");
-    title.textContent=p.name||"이름 미확인";
-    const details=document.createElement("p");
-    details.className="small";
-    const recordLabel="현역 국회의원";
-    const activityPeriod=p.activity_period_original ||
-      (p.term_start?`${p.term_start} ~ ${p.term_end||"현재"}`:"");
-    details.textContent=[recordLabel,p.position,p.party,p.region,p.district,p.term,activityPeriod].filter(Boolean).join(" · ");
-    const source=document.createElement("p");
-    source.className="small";
-    source.textContent="공식 출처: "+(p.source_organization||"출처 정보 확인 필요");
-    item.append(title,details,source);
-    if(p.verification_status==="official_api_source"){
-      const note=document.createElement("p");
-      note.className="small";
-      note.textContent=p.publication_note || "국회 공식 API 기본정보입니다. 개별 임기 날짜와 개인별 공식 프로필 URL은 확인되지 않았습니다.";
-      item.appendChild(note);
-    }
-    if(p.official_profile_url){
-      const link=document.createElement("a");
-      link.href=p.official_profile_url;
-      link.target="_blank";
-      link.rel="noopener noreferrer";
-      link.textContent="공식 의원 프로필 확인";
-      item.appendChild(link);
-    }
-    results.appendChild(item);
+  
+found.forEach(p=>{
+  const item=document.createElement("div");
+  item.className="result";
+
+  const title=document.createElement("h3");
+  title.textContent=p.name||"이름 미확인";
+
+  const details=document.createElement("p");
+  details.className="small";
+  details.textContent=[
+    "현역 국회의원",
+    p.position,
+    p.party,
+    p.region,
+    p.district
+  ].filter(Boolean).join(" · ");
+
+  const source=document.createElement("p");
+  source.className="small";
+  source.textContent="공식 출처: "+
+    (p.source_organization||"출처 정보 확인 필요");
+
+  const toggle=document.createElement("button");
+  toggle.type="button";
+  toggle.textContent="상세정보 보기";
+  toggle.setAttribute("aria-expanded","false");
+
+  const extra=document.createElement("div");
+  extra.hidden=true;
+  extra.className="notice";
+  extra.style.marginTop="12px";
+
+  const addLine=(label,value)=>{
+    if(value===undefined || value===null || value==="") return;
+    const line=document.createElement("p");
+    line.className="small";
+    line.textContent=label+": "+value;
+    extra.appendChild(line);
+  };
+
+  addLine("의원 이름",p.name);
+  addLine("정당",p.party);
+  addLine("지역",p.region);
+  addLine("선거구",p.district);
+  addLine("직책",p.position);
+  addLine("임기 시작일",p.term_start);
+  addLine("임기 종료일",p.term_end);
+  addLine("소속 위원회",p.committee);
+
+  if(Array.isArray(p.committees)){
+    addLine("위원회 목록",p.committees.join(", "));
+  }
+
+  addLine("자료 제공 기관",p.source_organization);
+  addLine("자료 확인일",p.source_checked_at);
+  addLine("검증일",p.verified_at);
+
+  if(p.publication_note){
+    addLine("자료 안내",p.publication_note);
+  }
+
+  if(p.official_profile_url){
+    const link=document.createElement("a");
+    link.href=p.official_profile_url;
+    link.target="_blank";
+    link.rel="noopener noreferrer";
+    link.textContent="국회 공식 의원 프로필 확인";
+    extra.appendChild(link);
+  }
+
+  toggle.addEventListener("click",()=>{
+    const isOpen=!extra.hidden;
+    extra.hidden=isOpen;
+    toggle.textContent=isOpen?"상세정보 보기":"상세정보 접기";
+    toggle.setAttribute("aria-expanded",String(!isOpen));
   });
+
+  item.append(title,details,source,toggle,extra);
+  results.appendChild(item);
+});
 }
 
 function resetSearch(){

@@ -1,0 +1,40 @@
+name: National Assembly data refresh check
+
+on:
+  workflow_dispatch:
+  schedule:
+    # GitHub cron uses UTC. 01:17 UTC = 10:17 KST, every Monday.
+    - cron: "17 1 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: assembly-refresh-check
+  cancel-in-progress: false
+
+jobs:
+  refresh-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch official APIs and create a review report
+        env:
+          ASSEMBLY_API_KEY: ${{ secrets.ASSEMBLY_API_KEY }}
+        run: python scripts/assembly_refresh_check.py
+
+      - name: Upload sanitized refresh report
+        uses: actions/upload-artifact@v4
+        with:
+          name: assembly-refresh-report-${{ github.run_number }}
+          path: refresh-output/
+          if-no-files-found: error
+          retention-days: 30
